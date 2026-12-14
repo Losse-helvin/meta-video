@@ -1,0 +1,69 @@
+# HelloLead V2 — rapport d'application de l'analyse
+
+**Fichier livré : `HelloLead-V2.mp4`** (1920×1080, 30 i/s, **32,9 s**, H.264 + AAC)
+Construit à partir de `HelloLead-V1.mp4` (28,1 s) selon les recommandations du document
+*« Analyse ChatGPT de la vidéo »*.
+
+---
+
+## 1. Les 3 priorités de l'analyse — appliquées
+
+| Priorité de l'analyse | Application dans la V2 |
+|---|---|
+| **1. Revoir l'accroche** | « Tout commence sur Internet. » → **« Un clic ne fait pas un client. »** (sous-titre 0–1,5 s + grande barre hook 1,7–4,3 s, la préférence du document). |
+| **2. Valoriser la qualification humaine** | 12–16,9 s : **« Nos consultants contactent les prospects et qualifient leur projet d'achat. »** sur toute la séquence consultant + appel. |
+| **3. Ajouter la livraison du lead** | **Nouvelle séquence de 4,5 s (24,0–28,5 s)** : le lead qualifié (Thomas Martin, C4 Business Électrique) arrive dans le *CRM concessionnaire*, statut **QUALIFIÉ / LIVRÉ AU CONCESSIONNAIRE**. Texte : « Vous recevez des contacts qualifiés, directement exploitables. » |
+
+## 2. Signature finale
+
+« De la publicité à la confirmation. » → **« Du clic à l'opportunité commerciale. »** (9/10 dans le document).
+Le trait bleu et la ligne de valeur d'origine ont été conservés.
+
+## 3. Nouveau script (voix off + sous-titres)
+
+L'ancienne voix off parlait l'ancien texte : elle a été **entièrement régénérée** (voix française
+masculine, publicitaire), synchronisée sur les découpes réelles de la vidéo. Tous les sous-titres
+ont été remplacés par le nouveau script, dans un style homogène (pill sombre, Montserrat SemiBold) :
+
+| Temps | Texte |
+|---|---|
+| 0,4–2,8 s | Un clic ne fait pas un client. |
+| 4,2–7,9 s | Nous transformons leur intérêt en demande de contact. |
+| 8,3–12,2 s | Chaque demande est intégrée en temps réel dans notre plateforme. |
+| 12,5–16,7 s | Nos consultants contactent les prospects et qualifient leur projet d'achat. |
+| 17,2–20,0 s | Leur demande est confirmée par SMS. |
+| 20,5–24,3 s | De la publicité à la qualification : un seul processus. |
+| 24,7–28,4 s | Vous recevez des contacts qualifiés, directement exploitables. |
+| 28,9–32,6 s | HelloLead. Du clic à l'opportunité commerciale. |
+
+## 4. Identité graphique (point D de l'analyse)
+
+- **Logo transparent** : la boîte blanche a été retirée (inpainting) sur toutes les séquences où
+  elle était visible ; le logo est recomposé avec un halo blanc discret, lisible sur fond clair
+  comme sur fond sombre. Les scènes « navigateur » (CRM, appel) et la carte finale, qui
+  n'affichaient pas la boîte, sont intactes.
+- **Superposition de deux niveaux de texte supprimée** : la petite ligne « Une offre attire son
+  attention. » de la scène 1 a été effacée ; il ne reste qu'un seul niveau de texte par séquence.
+- Sous-titres homogènes en typographie (Montserrat), une seule hauteur de pill par scène.
+
+## 5. Audio
+
+- Nappe ambiante synthétisée (accords lents, très discrète, ≈ le niveau de la musique d'origine)
+  remplace la piste d'origine, qui mélangeait ancienne voix off + musique et n'était donc pas
+  réutilisable telle quelle.
+- Mix final : RMS ≈ −18 dBFS, crête ≈ −3 dB, fondu de fin sur la carte signature.
+
+## 6. Points NON appliqués (volontairement)
+
+- **Chiffres de réassurance** (nombre de leads/an, marques accompagnées…) : le document exige
+  des « chiffres vérifiables » ; aucune donnée fournie → rien n'a été inventé. À ajouter en V3
+  dès que vous me donnez 1 ou 2 chiffres officiels.
+- Le ciblage précis « Citroën C3 / C4 harmonisé » (séquence 4–8 s) : le modèle est une capture
+  d'écran figée, non modifiable sans refaire le visuel.
+- Durée finale 32,9 s → dans la fourchette 30–35 s recommandée.
+
+## 7. Reproductibilité
+
+- `build_v2.py` — traitement image par image (pills, barre hook, logo, signature, scène livraison)
+- `build_audio.py` — plan de voix off + nappe + mux
+- Polices Montserrat (OFL) dans `assets/fonts/`, extraits de la voix dans `work/vo*.mp3`

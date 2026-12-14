@@ -1,0 +1,15 @@
+frames/
+work/test/
+work/check/
+work/video_v2.mp4
+work/audio_v2.wav
+work/f10/
+work/w_*
+work/strip*
+work/*.wav
+work/vopt/
+work/partA.mp4
+work/del.mp4
+work/partB.mp4
+work/concat.txt
+__pycache__/
