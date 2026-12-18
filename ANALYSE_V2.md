@@ -28,7 +28,7 @@ ont été remplacés par le nouveau script, dans un style homogène (pill sombre
 | Temps | Texte |
 |---|---|
 | 0,4–2,8 s | Un clic ne fait pas un client. |
-| 4,2–7,9 s | Nous transformons leur intérêt en demande de contact. |
+| 4,2–7,4 s | Nous transformons l'intérêt en demande de contact. |
 | 8,3–12,2 s | Chaque demande est intégrée en temps réel dans notre plateforme. |
 | 12,5–16,7 s | Nos consultants contactent les prospects et qualifient leur projet d'achat. |
 | 17,2–20,0 s | Leur demande est confirmée par SMS. |
