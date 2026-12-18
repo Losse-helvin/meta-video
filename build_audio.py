@@ -21,9 +21,11 @@ SCHEDULE = [
 ]
 
 # retouches de montage : « Nous transformons leur interet... » -> « ... l'interet ... »
-# on retire le /oe R/ de « leur » en gardant le /l/ (1.66-1.71 s) et on reprend
-# juste avant l'attaque de « interet » (2.19 s) ; fondu croise de 12 ms.
-CUTS = {'vo3': (1.71, 2.19)}
+# Analyse du clip : le /l/ de « leur » est l'attaque soufflee 1,655-1,690 s (ZCR eleve,
+# faible energie) ; la voyelle /oe/ commence a 1,690 s. On ne garde donc que le /l/,
+# on le remonte legerement (1,9x) pour qu'il s'entende, et on reprend 2,19 s, juste
+# avant l'attaque de « interet ». Fondu croise 12 ms.
+EDITS = {'vo3': {'boost': [(1.655, 1.690, 1.9)], 'cut': (1.688, 2.19)}}
 
 os.makedirs('work/vopt', exist_ok=True)
 
@@ -37,6 +39,16 @@ def load_wav(path):
     else:
         x = np.stack([x, x], axis=1)
     return x
+
+def apply_boost(x, t0, t1, gain, sr=SR, ramp=0.010):
+    """remonte une portion (fondu en entree/sortie) pour rendre le /l/ audible"""
+    y = x.copy()
+    i0, i1, n = int(round(t0 * sr)), int(round(t1 * sr)), int(round(ramp * sr))
+    y[i0:i1] *= gain
+    if i0 - n >= 0:
+        y[i0 - n:i0] *= np.linspace(1.0, gain, n)[:, None]
+    y[i1:i1 + n] *= np.linspace(gain, 1.0, n)[:, None]
+    return y
 
 def apply_cut(x, t0, t1, sr=SR, xf=0.012):
     """supprime [t0, t1) avec un fondu croise court (evite le clic)"""
@@ -55,8 +67,12 @@ def process_vo(name, tempo):
                     '-af', f'atempo={tempo}',
                     '-ar', str(SR), '-ac', '2', out], check=True)
     x = load_wav(out)
-    if name in CUTS:
-        x = apply_cut(x, *CUTS[name])
+    ed = EDITS.get(name)
+    if ed:
+        for t0, t1, g in ed.get('boost', []):
+            x = apply_boost(x, t0, t1, g)
+        if 'cut' in ed:
+            x = apply_cut(x, *ed['cut'])
     # normalisation RMS + limiteur doux
     rms = float(np.sqrt(np.mean(x ** 2))) + 1e-9
     x *= 0.105 / rms
