@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Build de la piste audio V2 : nouvelle voix off (voice-00) + nappe ambiante
+"""Build de la piste audio V2 : voix off (prise homogene, 8 lignes) + nappe ambiante
 remplacent l'audio d'origine (l'ancienne voix off correspondait a l'ancien texte)."""
 import subprocess, wave, os
 import numpy as np
@@ -10,23 +10,16 @@ TOTAL = 32.90
 
 # (clip, depart_global_s, atempo)
 SCHEDULE = [
-    ('vo1',  0.35, 1.00),
-    ('vo3',  4.15, 1.00),
-    ('vo4',  8.30, 1.08),
-    ('vo5', 12.45, 1.10),
-    ('vo6', 17.15, 1.00),
-    ('vo7', 20.50, 1.20),
-    ('vo8', 24.65, 1.15),
-    ('vo9', 28.90, 1.10),
+    ('vo_new/l1',  0.35, 1.00),
+    ('vo_new/l3',  4.15, 1.00),
+    ('vo_new/l4',  8.30, 1.00),
+    ('vo_new/l5', 12.45, 1.00),
+    ('vo_new/l6', 17.15, 1.00),
+    ('vo_new/l7', 20.50, 1.14),
+    ('vo_new/l8', 24.65, 1.15),
+    ('vo_new/l9', 28.90, 1.20),
 ]
 
-# retouches de montage : « Nous transformons leur interet... » -> « ... l'interet ... »
-# Le /l/ de « leur » est l'attaque soufflee 1,650-1,700 s (ZCR ~0,5 ; energie 0,03) :
-# la voyelle /oe/ commence a 1,690 s et le /R/ court jusqu'a 2,00 s. On garde donc le
-# /l/ seul (remonte 2x pour rester audible), et on reprend a 2,212 s, soit 10 ms
-# avant la voyelle de « interet » (2,222 s) -> aucun silence entre le /l/ et la
-# voyelle : « l'interet » d'un seul souffle. Fondu croise 12 ms.
-EDITS = {'vo3': {'boost': [(1.650, 1.688, 2.0)], 'cut': (1.688, 2.212)}}
 
 os.makedirs('work/vopt', exist_ok=True)
 
@@ -41,46 +34,69 @@ def load_wav(path):
         x = np.stack([x, x], axis=1)
     return x
 
-def apply_boost(x, t0, t1, gain, sr=SR, ramp=0.010):
-    """remonte une portion (fondu en entree/sortie) pour rendre le /l/ audible"""
-    y = x.copy()
-    i0, i1, n = int(round(t0 * sr)), int(round(t1 * sr)), int(round(ramp * sr))
-    y[i0:i1] *= gain
-    if i0 - n >= 0:
-        y[i0 - n:i0] *= np.linspace(1.0, gain, n)[:, None]
-    y[i1:i1 + n] *= np.linspace(gain, 1.0, n)[:, None]
-    return y
-
-def apply_cut(x, t0, t1, sr=SR, xf=0.012):
-    """supprime [t0, t1) avec un fondu croise court (evite le clic)"""
-    i0, i1, n = int(round(t0 * sr)), int(round(t1 * sr)), int(round(xf * sr))
-    a, b = x[:i0], x[i1:]
-    if len(a) < n or len(b) < n:
+def apply_cut(x, t0, t1, sr=SR, xf=0.010):
+    """supprime [t0, t1) (indices en echantillons) avec un fondu croise court"""
+    i0, i1, n = int(t0), int(t1), int(round(xf * sr))
+    if i0 < n or i1 + n > len(x) or i1 <= i0:
         return x
+    a, b = x[:i0], x[i1:]
     ramp = np.linspace(0.0, 1.0, n)[:, None]
     mix = a[-n:] * (1 - ramp) + b[:n] * ramp
     return np.concatenate([a[:-n], mix, b[n:]], axis=0)
 
+def norm_rms(x, target=0.105, limit=0.92):
+    rms = float(np.sqrt(np.mean(x ** 2))) + 1e-9
+    x = x * (target / rms)
+    peak = float(np.max(np.abs(x)))
+    if peak > limit:
+        x = x * (limit / peak)
+    return x
+
+def silence_regions(x, sr=SR, thr=0.008, minlen=0.16, hop_ms=5):
+    hop = int(sr * hop_ms / 1000)
+    env = np.array([np.sqrt(np.mean(x[i:i + hop] ** 2))
+                    for i in range(0, len(x) - hop, hop)])
+    quiet = env < thr
+    regs, i = [], 0
+    while i < len(quiet):
+        if quiet[i]:
+            j = i
+            while j < len(quiet) and quiet[j]:
+                j += 1
+            if (j - i) * hop / sr >= minlen:
+                regs.append((i * hop, j * hop))
+            i = j
+        else:
+            i += 1
+    return regs
+
+# pause conservee apres compression des silences, par ligne (une virgule demande
+# moins de respiration qu'un point)
+PAUSES = {'vo_new/l1': 0.10, 'vo_new/l3': 0.09, 'vo_new/l7': 0.14,
+          'vo_new/l8': 0.13, 'vo_new/l9': 0.20}
+
+def tighten(x, lead=0.03, keep=0.10, trail=0.06, sr=SR):
+    """raccourcit les silences : les pauses internes trop longues cassent la phrase,
+    les silences de tete/pied ne servent a rien dans le mix"""
+    for t0, t1 in reversed(silence_regions(x, sr)):
+        if t0 == 0:
+            c0, c1 = int(lead * sr), t1
+        elif t1 >= len(x) - int(0.06 * sr):
+            c0, c1 = t0 + int(trail * sr), len(x)
+        else:
+            c0, c1 = t0 + int(keep * sr), t1
+        if c1 - c0 > int(0.02 * sr):
+            x = apply_cut(x, c0, c1)
+    return x
+
 def process_vo(name, tempo):
-    out = f'work/vopt/{name}.wav'
+    out = f'work/vopt/{name.replace("/", "_")}.wav'
     subprocess.run([FF, '-y', '-hide_banner', '-loglevel', 'error',
                     '-i', f'work/{name}.mp3',
                     '-af', f'atempo={tempo}',
                     '-ar', str(SR), '-ac', '2', out], check=True)
-    x = load_wav(out)
-    ed = EDITS.get(name)
-    if ed:
-        for t0, t1, g in ed.get('boost', []):
-            x = apply_boost(x, t0, t1, g)
-        if 'cut' in ed:
-            x = apply_cut(x, *ed['cut'])
-    # normalisation RMS + limiteur doux
-    rms = float(np.sqrt(np.mean(x ** 2))) + 1e-9
-    x *= 0.105 / rms
-    peak = float(np.max(np.abs(x)))
-    if peak > 0.92:
-        x *= 0.92 / peak
-    return x
+    x = tighten(norm_rms(load_wav(out)), keep=PAUSES.get(name, 0.10))
+    return norm_rms(x)
 
 # ---------------------------------------------------------------- nappe
 def make_pad(dur):
@@ -145,8 +161,10 @@ def main():
     fo0 = int(31.9 * SR)
     ramp = np.linspace(1, 0, total_n - fo0)[:, None]
     mix[fo0:] *= ramp
+    rms0 = float(np.sqrt(np.mean(mix ** 2))) + 1e-9
+    mix *= 0.118 / rms0                    # niveau global cible (≈ -18,6 dBFS)
+    mix = np.tanh(mix / 0.92) * 0.92       # limiteur doux : evite l'ecretage AAC
     peak = float(np.max(np.abs(mix)))
-    mix *= 0.92 / peak
     data = (np.clip(mix, -1, 1) * 32767).astype(np.int16)
     w = wave.open('work/audio_v2.wav', 'wb')
     w.setnchannels(2); w.setsampwidth(2); w.setframerate(SR)

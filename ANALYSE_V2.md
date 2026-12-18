@@ -21,20 +21,21 @@ Le trait bleu et la ligne de valeur d'origine ont été conservés.
 
 ## 3. Nouveau script (voix off + sous-titres)
 
-L'ancienne voix off parlait l'ancien texte : elle a été **entièrement régénérée** (voix française
-masculine, publicitaire), synchronisée sur les découpes réelles de la vidéo. Tous les sous-titres
-ont été remplacés par le nouveau script, dans un style homogène (pill sombre, Montserrat SemiBold) :
+L'ancienne voix off parlait l'ancien texte : elle a été **entièrement régénérée** (nouvelle prise,
+8 lignes, une seule et même voix, ton publicitaire), synchronisée sur les découpes réelles de la
+vidéo. Tous les sous-titres ont été remplacés par le nouveau script, dans un style homogène
+(pill sombre, Montserrat SemiBold) :
 
 | Temps | Texte |
 |---|---|
-| 0,4–2,8 s | Un clic ne fait pas un client. |
-| 4,2–7,4 s | Nous transformons l'intérêt en demande de contact. |
-| 8,3–12,2 s | Chaque demande est intégrée en temps réel dans notre plateforme. |
-| 12,5–16,7 s | Nos consultants contactent les prospects et qualifient leur projet d'achat. |
-| 17,2–20,0 s | Leur demande est confirmée par SMS. |
-| 20,5–24,3 s | De la publicité à la qualification : un seul processus. |
-| 24,7–28,4 s | Vous recevez des contacts qualifiés, directement exploitables. |
-| 28,9–32,6 s | HelloLead. Du clic à l'opportunité commerciale. |
+| 0,4–2,2 s | Un clic ne fait pas un client. |
+| 4,2–7,3 s | Nous transformons l'intérêt en demande de contact. |
+| 8,3–12,1 s | Chaque demande est intégrée en temps réel dans notre plateforme. |
+| 12,5–16,3 s | Nos consultants contactent les prospects et qualifient leur projet d'achat. |
+| 17,2–19,5 s | Leur demande est confirmée par SMS. |
+| 20,5–24,1 s | De la publicité à la qualification : un seul processus. |
+| 24,7–28,2 s | Vous recevez des contacts qualifiés, directement exploitables. |
+| 28,9–32,1 s | HelloLead. Du clic à l'opportunité commerciale. |
 
 ## 4. Identité graphique (point D de l'analyse)
 
@@ -55,7 +56,10 @@ ont été remplacés par le nouveau script, dans un style homogène (pill sombre
 - Nappe ambiante synthétisée (accords lents, très discrète, ≈ le niveau de la musique d'origine)
   remplace la piste d'origine, qui mélangeait ancienne voix off + musique et n'était donc pas
   réutilisable telle quelle.
-- Mix final : RMS ≈ −18 dBFS, crête ≈ −3 dB, fondu de fin sur la carte signature.
+- Les silences internes des prises sont resserrés (les pauses > 160 ms sont ramenées à
+  90–200 ms selon la ponctuation), têtes et queues de clip coupées : la voix ne traîne plus.
+- Mix final : RMS ≈ −18,9 dBFS, crête ≈ −2,4 dB, limiteur doux (tanh) pour éviter l'écrêtage
+  AAC, fondu de fin sur la carte signature.
 
 ## 6. Points NON appliqués (volontairement)
 
@@ -71,4 +75,5 @@ ont été remplacés par le nouveau script, dans un style homogène (pill sombre
 - `build_v2.py` — traitement image par image (nettoyage des anciens textes, pills, barre hook,
   logo, signature, scène livraison) ; encodage H.264 1080p30, 8,6 Mb/s CBR (≥ source V1)
 - `build_audio.py` — plan de voix off + nappe + mux
-- Polices Montserrat (OFL) dans `assets/fonts/`, extraits de la voix dans `work/vo*.mp3`
+- Polices Montserrat (OFL) dans `assets/fonts/`, prises de voix dans `work/vo_new/` (prise
+  actuelle, une par ligne) ; `work/vo1..vo10.mp3` = prise précédente, conservée pour comparaison
