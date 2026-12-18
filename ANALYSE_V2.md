@@ -42,9 +42,13 @@ ont été remplacés par le nouveau script, dans un style homogène (pill sombre
   elle était visible ; le logo est recomposé avec un halo blanc discret, lisible sur fond clair
   comme sur fond sombre. Les scènes « navigateur » (CRM, appel) et la carte finale, qui
   n'affichaient pas la boîte, sont intactes.
-- **Superposition de deux niveaux de texte supprimée** : la petite ligne « Une offre attire son
-  attention. » de la scène 1 a été effacée ; il ne reste qu'un seul niveau de texte par séquence.
-- Sous-titres homogènes en typographie (Montserrat), une seule hauteur de pill par scène.
+- **Anciens sous-titres V1 supprimés** : les textes incrustés d'origine (contour noir) ont tous
+  été neutralisés — effacés au fond propre du plan quand la caméra est fixe (scène 1), recouverts
+  par le nouveau pill opaque (scènes « landing », CRM, SMS). Il ne reste qu'un seul niveau de
+  texte à l'écran, y compris sur les anciens « quote pills » et les chips « CITROËN » /
+  « H HelloLead ».
+- Sous-titres homogènes en typographie (Montserrat), pill opaque, une seule hauteur de pill par
+  scène ; le pill s'élargit ponctuellement pour couvrir un ancien bandeau V1 plus large.
 
 ## 5. Audio
 
@@ -64,6 +68,7 @@ ont été remplacés par le nouveau script, dans un style homogène (pill sombre
 
 ## 7. Reproductibilité
 
-- `build_v2.py` — traitement image par image (pills, barre hook, logo, signature, scène livraison)
+- `build_v2.py` — traitement image par image (nettoyage des anciens textes, pills, barre hook,
+  logo, signature, scène livraison) ; encodage H.264 1080p30, 8,6 Mb/s CBR (≥ source V1)
 - `build_audio.py` — plan de voix off + nappe + mux
 - Polices Montserrat (OFL) dans `assets/fonts/`, extraits de la voix dans `work/vo*.mp3`
