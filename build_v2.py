@@ -3,7 +3,8 @@
 
 - Accroche remplacee : « Un clic ne fait pas un client. »
 - Tous les sous-titres remplaces par le nouveau script (pill elegant Montserrat)
-- Petite ligne superposee de la scene 1 supprimee (inpainted)
+- Anciens sous-titres V1 neutralises : effaces au fond propre du plan quand la camera est
+  fixe (scene 1), sinon recouverts par le nouveau pill opaque (elargi si besoin)
 - Nouveau logo transparent (boite blanche retiree, halo blanc)
 - Nouvelle sequence « livraison du lead au concessionnaire »
 - Signature finale : « Du clic a l'opportunité commerciale. »
@@ -37,20 +38,30 @@ L9 = 'HelloLead. Du clic à l’opportunité commerciale.'
 SIG = '« Du clic à l’opportunité commerciale. »'
 
 # boites de sous-titres : (t0, t1, cx, cy, cover_w, cover_h, texte ou callable)
+def anim(x, a, b, ease=True):
+    """progression 0..1 entre a et b"""
+    k = clamp((x - a) / (b - a), 0, 1.0) if b != a else (1.0 if x >= b else 0.0)
+    return ease_out(k) if ease else k
+
+def geom3(t):
+    """geometrie du pill L3 : s'agrandit vers le bas (6.24-6.50) pour recouvrir
+    l'ancien pill V1 « Une page dediee pour chaque offre » et ses ornements."""
+    k = anim(t, 6.24, 6.50)
+    return 941, 866 + 74 * k, 1400 + 300 * k, 112 + 146 * k
+
 BOXES = [
     (0.0000, 1.4500,  863, 856,  730,  82, L1),
-    (3.9800, 8.0200,  941, 861, 1400,  84, L3),
-    (8.0200, 11.8800, 956, 900, 1145, 140, L4),
+    (3.9800, 8.0200,  941, 861, 1400,  84, L3, geom3),
+    (8.0200, 11.8800, 956, 940, 1700, 220, L4),
     (11.8800, 15.5100, 962, 857, 1005, 165, lambda t: L4 if t < 12.35 else L5),
     (15.5100, 16.8500, 958, 995,  430,  78, L5),
-    (16.8500, 20.4000, 958, 996, 1240,  82, L6),
-    (20.5000, T_INS,   960, 930,  815,  78, L7),
+    (16.8500, 20.5200, 958, 966, 1240, 162, L6),
+    (20.5200, T_INS,   960, 930,  815,  78, L7),
     (T_INS, T_INS + T_DEL_FRAMES / FPS, 960, 930, 815, 78, L8),
     (T_INS + T_DEL_FRAMES / FPS, 99.0, 960, 926, 1030, 78, L9),
 ]
 
 BAR_IN, BAR_FULL, BAR_OUT0, BAR_OUT1 = 1.70, 1.95, 4.15, 4.35
-SMALLLINE = (505, 757, 1225, 837)          # zone de la 2e ligne de texte
 BAR_RECT = (446, 934, 1477, 1031)          # barre « hook »
 SIG_RECT = (570, 652, 1352, 704)           # signature carte finale
 LOGO_BOX = (0, 0, 498, 115)
@@ -159,7 +170,10 @@ def caption_layer(t, bg_rgb):
     b = box_for(t)
     if b is None:
         return None
-    _, _, cx, cy, cw, ch, txt_fn = b
+    cx, cy, cw, ch = b[2], b[3], b[4], b[5]
+    if len(b) > 7 and callable(b[7]):
+        cx, cy, cw, ch = b[7](t)
+    txt_fn = b[6]
     txt = txt_fn(t) if callable(txt_fn) else txt_fn
     size = fit_size(txt, '600', 1780)
     tw, th, tb = text_size(txt, '600', size)
@@ -169,7 +183,7 @@ def caption_layer(t, bg_rgb):
     x1, y1 = x0 + pw, y0 + ph
     layer = Image.new('RGBA', (W, H), (0, 0, 0, 0))
     d = ImageDraw.Draw(layer)
-    d.rounded_rectangle([x0, y0, x1, y1], radius=24, fill=(8, 12, 24, 220),
+    d.rounded_rectangle([x0, y0, x1, y1], radius=24, fill=(8, 12, 24, 250),
                         outline=(255, 255, 255, 26), width=2)
     f = font('600', size)
     draw_centered(d, txt, f, cx, cy, (255, 255, 255, 255))
@@ -184,6 +198,75 @@ def mask_text_in(rect, frame_bgr, dilate=5):
     full = np.zeros(frame_bgr.shape[:2], np.uint8)
     full[y0:y1, x0:x1] = m
     return full
+
+# ------------------------------------------------- recouvrement anciens textes
+S1_CLEAN = None
+
+def build_scene1_clean():
+    """fond propre de la scene 1 : mediane de frames ou aucun texte n'est encore
+    incruste (1.50s - 1.93s). Le plan est fixe, la plaque est donc alignee."""
+    pipe = subprocess.Popen(
+        [FFMPEG, '-hide_banner', '-loglevel', 'error', '-ss', '1.5', '-i', SRC,
+         '-frames:v', '14', '-vf', 'fps=30', '-f', 'rawvideo', '-pix_fmt', 'bgr24', '-'],
+        stdout=subprocess.PIPE, bufsize=10 ** 8, stderr=subprocess.DEVNULL)
+    got = []
+    for _ in range(14):
+        buf = pipe.stdout.read(FRAME_BYTES)
+        if len(buf) < FRAME_BYTES:
+            break
+        got.append(np.frombuffer(buf, np.uint8).reshape(H, W, 3).copy())
+    pipe.stdout.close(); pipe.wait()
+    return np.median(np.stack(got), axis=0).astype(np.uint8)
+
+def plate_fill(img, rect, plate, feather=5.0):
+    """remplace le rectangle par la plaque (fond fixe), bords adoucis"""
+    x0, y0, x1, y1 = rect
+    x0, y0 = max(0, x0), max(0, y0)
+    x1, y1 = min(W, x1), min(H, y1)
+    m = np.zeros(img.shape[:2], np.float32)
+    m[y0:y1, x0:x1] = 1.0
+    m = cv2.GaussianBlur(m, (0, 0), feather)[..., None]
+    return (img * (1 - m) + plate * m).astype(np.uint8)
+
+def lerp_fill(img, rect, pad=6):
+    """comble une bande de texte par interpolation verticale (fonds unis/degrades)"""
+    out = img.copy()
+    x0, y0, x1, y1 = rect
+    y0, y1 = max(4, y0 - pad), min(H - 4, y1 + pad)
+    x0, x1 = max(0, x0), min(W, x1)
+    top = img[y0 - 4:y0, x0:x1].mean(axis=0).astype(np.float32)
+    bot = img[y1:y1 + 4, x0:x1].mean(axis=0).astype(np.float32)
+    h = y1 - y0
+    for k in range(h):
+        a = k / max(1, h - 1)
+        a = a * a * (3 - 2 * a)
+        out[y0 + k, x0:x1] = (top * (1 - a) + bot * a).astype(np.uint8)
+    # adoucir les bords verticaux de la bande
+    band = out[y0:y1, x0:x1].astype(np.float32)
+    ref = img[y0:y1, x0:x1].astype(np.float32)
+    m = np.ones((h, x1 - x0), np.float32)
+    m[:6] = np.linspace(0, 1, 6)[:, None]
+    m[-6:] = np.linspace(1, 0, 6)[:, None]
+    out[y0:y1, x0:x1] = (band * m[..., None] + ref * (1 - m[..., None])).astype(np.uint8)
+    return out
+
+# anciens elements incrustes de la V1, uniquement ceux que le nouveau habillage
+# ne recouvre pas : (rect, t0, t1, methode)
+LEGACY_PLATE = [
+    ((490, 745, 1240, 855), 1.86, 3.44),        # « Une offre attire son attention. »
+    ((398, 843, 1085, 952),  2.03, 3.26),        # chip « ^ ^ CITROËN »
+    ((345, 894, 1478, 1044), 2.10, 3.22),        # ancienne barre « Tout commence... »
+]
+LEGACY_LERP = []                                 # (le pill couvre la bande)
+
+def erase_legacy(img, t):
+    for rect, t0, t1 in LEGACY_PLATE:
+        if t0 <= t < t1:
+            img = plate_fill(img, rect, S1_CLEAN)
+    for rect, t0, t1 in LEGACY_LERP:
+        if t0 <= t < t1:
+            img = lerp_fill(img, rect)
+    return img
 
 # ---------------------------------------------------------------- barre hook
 def bar_layer(t):
@@ -229,18 +312,9 @@ def process_original(frame, t):
         m[0:134, 0:514] = 255                  # boite + ombre portee
         img = cv2.inpaint(img, m, 14, cv2.INPAINT_TELEA)
         img = composite_logo(img)
-    # --- scene 1 : effacer la 2e ligne et l'ancienne barre ---
-    if BAR_IN <= t < BAR_OUT1 + 0.1:
-        mask = np.zeros(img.shape[:2], np.uint8)
-        sub = img[SMALLLINE[1]:SMALLLINE[3], SMALLLINE[0]:SMALLLINE[2]]
-        mn = sub.min(axis=2)
-        glyph = (mn > 200).astype(np.uint8)    # lettres blanches seulement
-        glyph = cv2.dilate(glyph, np.ones((25, 25), np.uint8))
-        mask[SMALLLINE[1]:SMALLLINE[3], SMALLLINE[0]:SMALLLINE[2]] = glyph * 255
-        bmask = np.zeros(img.shape[:2], np.uint8)
-        bmask[BAR_RECT[1]:BAR_RECT[3], BAR_RECT[0]:BAR_RECT[2]] = 255
-        mask = np.maximum(mask, bmask)
-        img = cv2.inpaint(img, mask, 6, cv2.INPAINT_TELEA)
+    # --- anciens sous-titres incrustes non couverts par le nouvel habillage ---
+    if S1_CLEAN is not None:
+        img = erase_legacy(img, t)
     # --- carte finale : changer la signature ---
     if t >= T_PB_START_FRAME / FPS:
         img = signature_layer(img)
@@ -248,8 +322,6 @@ def process_original(frame, t):
     cap = caption_layer(t, None)
     if cap is not None:
         layer, rect = cap
-        mask = mask_text_in(rect, img, dilate=6)
-        img = cv2.inpaint(img, mask, 5, cv2.INPAINT_TELEA)
         pil = Image.fromarray(cv2.cvtColor(img, cv2.COLOR_BGR2RGB)).convert('RGBA')
         pil.alpha_composite(layer)
         img = cv2.cvtColor(np.array(pil.convert('RGB')), cv2.COLOR_RGB2BGR)
@@ -315,7 +387,7 @@ def delivery_frame(i):
         pd.line([px0 + 40, py0 + 96, px1 - 40, py0 + 96], fill=(228, 232, 240, int(255 * e)), width=2)
 
         rows = [
-            ('Lead reçu', 'Formulaire Citroën · il y a 12 min', False, 'Nouveau'),
+            ('Formulaire reçu', 'Formulaire Citroën · il y a 12 min', False, 'Nouveau'),
             ('Thomas Martin', 'C4 Business Électrique · 06 42 17 89 03', True, 'Qualifié'),
             ('Confirmation SMS', 'Demande confirmée à 09:44', False, 'Confirmé'),
         ]
@@ -439,7 +511,8 @@ def start_encoder(path):
     return subprocess.Popen(
         [FFMPEG, '-y', '-hide_banner', '-loglevel', 'error',
          '-f', 'rawvideo', '-pix_fmt', 'bgr24', '-s', f'{W}x{H}', '-r', str(FPS),
-         '-i', '-', '-c:v', 'libx264', '-preset', 'medium', '-crf', '17',
+         '-i', '-', '-c:v', 'libx264', '-preset', 'slow', '-b:v', '8600k', '-minrate', '8600k', '-maxrate', '8600k', '-bufsize', '17200k',
+         '-x264-params', 'nal-hrd=cbr',
          '-pix_fmt', 'yuv420p', '-movflags', '+faststart', path],
         stdin=subprocess.PIPE)
 
@@ -447,8 +520,9 @@ def write(enc, frame):
     enc.stdin.write(frame.tobytes())
 
 def main():
-    global LOGO_RGBA
+    global LOGO_RGBA, S1_CLEAN
     LOGO_RGBA = build_logo_rgba()
+    S1_CLEAN = build_scene1_clean()
     os.makedirs('work', exist_ok=True)
     test = '--test' in sys.argv
 
