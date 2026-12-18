@@ -21,11 +21,12 @@ SCHEDULE = [
 ]
 
 # retouches de montage : « Nous transformons leur interet... » -> « ... l'interet ... »
-# Analyse du clip : le /l/ de « leur » est l'attaque soufflee 1,655-1,690 s (ZCR eleve,
-# faible energie) ; la voyelle /oe/ commence a 1,690 s. On ne garde donc que le /l/,
-# on le remonte legerement (1,9x) pour qu'il s'entende, et on reprend 2,19 s, juste
-# avant l'attaque de « interet ». Fondu croise 12 ms.
-EDITS = {'vo3': {'boost': [(1.655, 1.690, 1.9)], 'cut': (1.688, 2.19)}}
+# Le /l/ de « leur » est l'attaque soufflee 1,650-1,700 s (ZCR ~0,5 ; energie 0,03) :
+# la voyelle /oe/ commence a 1,690 s et le /R/ court jusqu'a 2,00 s. On garde donc le
+# /l/ seul (remonte 2x pour rester audible), et on reprend a 2,212 s, soit 10 ms
+# avant la voyelle de « interet » (2,222 s) -> aucun silence entre le /l/ et la
+# voyelle : « l'interet » d'un seul souffle. Fondu croise 12 ms.
+EDITS = {'vo3': {'boost': [(1.650, 1.688, 2.0)], 'cut': (1.688, 2.212)}}
 
 os.makedirs('work/vopt', exist_ok=True)
 
