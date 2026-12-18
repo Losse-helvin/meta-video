@@ -20,6 +20,11 @@ SCHEDULE = [
     ('vo9', 28.90, 1.10),
 ]
 
+# retouches de montage : « Nous transformons leur interet... » -> « ... l'interet ... »
+# on retire le /oe R/ de « leur » en gardant le /l/ (1.66-1.71 s) et on reprend
+# juste avant l'attaque de « interet » (2.19 s) ; fondu croise de 12 ms.
+CUTS = {'vo3': (1.71, 2.19)}
+
 os.makedirs('work/vopt', exist_ok=True)
 
 def load_wav(path):
@@ -33,6 +38,16 @@ def load_wav(path):
         x = np.stack([x, x], axis=1)
     return x
 
+def apply_cut(x, t0, t1, sr=SR, xf=0.012):
+    """supprime [t0, t1) avec un fondu croise court (evite le clic)"""
+    i0, i1, n = int(round(t0 * sr)), int(round(t1 * sr)), int(round(xf * sr))
+    a, b = x[:i0], x[i1:]
+    if len(a) < n or len(b) < n:
+        return x
+    ramp = np.linspace(0.0, 1.0, n)[:, None]
+    mix = a[-n:] * (1 - ramp) + b[:n] * ramp
+    return np.concatenate([a[:-n], mix, b[n:]], axis=0)
+
 def process_vo(name, tempo):
     out = f'work/vopt/{name}.wav'
     subprocess.run([FF, '-y', '-hide_banner', '-loglevel', 'error',
@@ -40,6 +55,8 @@ def process_vo(name, tempo):
                     '-af', f'atempo={tempo}',
                     '-ar', str(SR), '-ac', '2', out], check=True)
     x = load_wav(out)
+    if name in CUTS:
+        x = apply_cut(x, *CUTS[name])
     # normalisation RMS + limiteur doux
     rms = float(np.sqrt(np.mean(x ** 2))) + 1e-9
     x *= 0.105 / rms

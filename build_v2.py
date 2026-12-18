@@ -28,7 +28,7 @@ TOTAL_FRAMES = 722 + T_DEL_FRAMES + (844 - T_PB_START_FRAME) + PB_HOLD
 
 # ---------------------------------------------------------------- textes
 L1 = 'Un clic ne fait pas un client.'
-L3 = 'Nous transformons leur intérêt en demande de contact.'
+L3 = 'Nous transformons l’intérêt en demande de contact.'
 L4 = 'Chaque demande est intégrée en temps réel dans notre plateforme.'
 L5 = 'Nos consultants contactent les prospects et qualifient leur projet d’achat.'
 L6 = 'Leur demande est confirmée par SMS.'
